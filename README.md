@@ -105,7 +105,7 @@ Herdr must have run once (so `~/.config/herdr-app` exists, or set `HERDR_APP_HOM
 ## Tests
 
 ```sh
-python3 -m unittest      # the refresher and claude-pick
+python3 -m unittest      # the refresher, claude-pick and install.sh
 node --test herdr        # the panel's pure logic
 ```
 

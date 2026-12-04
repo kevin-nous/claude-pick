@@ -34,7 +34,6 @@ command -v python3 >/dev/null 2>&1 || { say "python3 is needed (macOS: xcode-sel
 REAL_HOME=$(python3 -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')
 MAC=0; [ "$(uname -s)" = Darwin ] && MAC=1
 
-# A link in ~/.local/bin to a file in $SHARE, unless something else of that name is there.
 link() {
   if [ -L "$BIN/$1" ] && [ "$(readlink "$BIN/$1")" = "$SHARE/$2" ]; then :
   elif [ -e "$BIN/$1" ] || [ -L "$BIN/$1" ]; then say "SKIP ~/.local/bin/$1: something of that name is already there" >&2; SKIPPED=1
@@ -51,7 +50,7 @@ if [ "$UNINSTALL" = 1 ]; then
   fi
   unlink_ours claude-pick claude-pick
   unlink_ours claude-pick-refresh refresh.py
-  rm -rf "$SHARE"
+  if [ -f "$SHARE/$MARKER" ]; then rm -rf "$SHARE"; fi
   if [ -f "$APP/mods/claude-usage/$MARKER" ]; then rm -rf "$APP/mods/claude-usage"; say "removed mods/claude-usage"; fi
   if [ -f "$APP/$MARKER-layout" ]; then
     rm -f "$APP/layouts/claude-usage.json" "$APP/$MARKER-layout"; say "removed layouts/claude-usage.json"
@@ -60,8 +59,12 @@ if [ "$UNINSTALL" = 1 ]; then
   exit 0
 fi
 
+if [ -e "$SHARE" ] && [ ! -f "$SHARE/$MARKER" ]; then
+  say "$SHARE is already there and isn't this script's: move it away and run this again." >&2; exit 3
+fi
 mkdir -p "$SHARE" "$BIN"
 cp "$HERE/claude-pick" "$HERE/refresh.py" "$SHARE/"
+: > "$SHARE/$MARKER"
 chmod +x "$SHARE/claude-pick" "$SHARE/refresh.py"
 say "$SHARE"
 link claude-pick claude-pick
@@ -106,16 +109,15 @@ fi
 if [ "$HERDR" = 1 ]; then
   if [ ! -d "$APP" ]; then say "No Herdr app home at $APP: start Herdr once, or set HERDR_APP_HOME." >&2; exit 1; fi
   dst=$APP/mods/claude-usage
-  if [ -e "$dst" ] && [ ! -f "$dst/$MARKER" ]; then say "SKIP mods/claude-usage: a folder of that name is already there" >&2; SKIPPED=1
+  if [ -e "$dst" ] && [ ! -f "$dst/$MARKER" ]; then
+    say "SKIP mods/claude-usage and layouts/claude-usage.json: a mod of that name is already there" >&2; SKIPPED=1
   else
     rm -rf "$dst"; mkdir -p "$APP/mods"; cp -R "$HERE/herdr/mods/claude-usage" "$dst"; : > "$dst/$MARKER"
     say "mods/claude-usage"
     if command -v herdr-app >/dev/null 2>&1 && [ -S "$APP/herdr-app.sock" ]; then
       HERDR_APP_HOME=$APP herdr-app check "$dst" >/dev/null 2>&1 || say "  herdr-app check found a problem: run herdr-app check $dst" >&2
     fi
-  fi
-  # Herdr's own main layout with the panel above the sidebar's footer.
-  python3 - "$APP/layouts" "$APP/$MARKER-layout" <<'PY' || SKIPPED=1
+    python3 - "$APP/layouts" "$APP/$MARKER-layout" <<'PY' || SKIPPED=1
 import json, os, sys
 folder, mine = sys.argv[1], sys.argv[2]
 src, out = os.path.join(folder, "main.json"), os.path.join(folder, "claude-usage.json")
@@ -145,6 +147,7 @@ os.replace(f"{out}.tmp{os.getpid()}", out)
 open(mine, "w").close()
 print("layouts/claude-usage.json: switch to it with ctrl-shift-l")
 PY
+  fi
 fi
 
 if [ "$SKIPPED" = 1 ]; then say "Some parts were skipped (listed above): rename or remove what is in the way and run again." >&2; exit 3; fi

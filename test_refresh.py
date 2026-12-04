@@ -98,6 +98,9 @@ class Refresh(unittest.TestCase):
         with mock.patch.object(refresh, "KEYCHAIN", True), \
                 mock.patch.object(refresh, "keychain_token", return_value=("from-keychain", None)):
             self.assertEqual(refresh.token(folder), ("from-keychain", None))
+        with mock.patch.object(refresh, "KEYCHAIN", True), \
+                mock.patch.object(refresh, "keychain_token", return_value=(None, "sign-in expired: run Claude Code once")):
+            self.assertEqual(refresh.token(folder), (None, "sign-in expired: run Claude Code once"))
         with mock.patch.object(refresh, "KEYCHAIN", False):
             self.assertEqual(refresh.token(os.path.join(self.tmp.name, "none")), (None, "not signed in"))
 
